@@ -1,0 +1,73 @@
+# Simple Web Stack Infrastructure for www.foobar.com
+
+User wants to access www.foobar.com
+-----------------------------------
+
+1. The user opens a browser and types www.foobar.com
+2. DNS resolution occurs:
+   - foobar.com has a DNS record:
+       Type: A
+       Name: www
+       Value: 8.8.8.8 (our server IP)
+   - The user's computer resolves www.foobar.com to 8.8.8.8
+3. The browser sends an HTTP request to 8.8.8.8 on port 80 (or HTTPS on 443)
+4. Our single server receives the request:
+   
+   Server (IP: 8.8.8.8)
+   --------------------
+   + Nginx (Web server)
+   + Application server (PHP, Node.js, Python, etc.)
+   + Application files (your code)
+   + MySQL database
+
+5. Nginx processes the HTTP request:
+   - Serves static files directly (images, CSS, JS)
+   - For dynamic requests, forwards them to the application server
+6. The application server executes the application code:
+   - May query MySQL to fetch or store data
+   - Returns HTML or JSON response back to Nginx
+7. Nginx sends the response back to the user's browser
+8. The browser renders the website
+
+ASCII Whiteboard Diagram
+------------------------
+
+User
+  |
+  v
+DNS (www.foobar.com -> 8.8.8.8)
+  |
+  v
++----------------------+
+|        Server        |
+|  +----------------+ |
+|  | Nginx          | |
+|  |                | |
+|  | +-------------+| |
+|  | | App Server  || |
+|  | | (PHP/Node) || |
+|  | +-------------+| |
+|  | +-------------+| |
+|  | | MySQL       || |
+|  | +-------------+| |
+|  +----------------+ |
++----------------------+
+  |
+  v
+User receives the page
+
+Component Roles
+---------------
+- **Server:** Physical or virtual machine hosting web applications and services
+- **Domain name:** Human-readable address to access the server
+- **DNS www record:** An A record pointing www.foobar.com to 8.8.8.8
+- **Web server (Nginx):** Handles HTTP requests, serves static content, proxies dynamic requests to the application server
+- **Application server:** Runs your code, processes logic, interacts with the database
+- **Database (MySQL):** Stores persistent data like users, posts, or products
+- **Communication protocol:** HTTP/HTTPS between the user's browser and the server
+
+Limitations / Issues
+--------------------
+1. **Single Point of Failure (SPOF):** If the server goes down, the website is offline
+2. **Downtime during maintenance:** Restarting Nginx or deploying new code may make the site temporarily unavailable
+3. **Scalability limitations:** Cannot handle high traffic efficiently with a single server

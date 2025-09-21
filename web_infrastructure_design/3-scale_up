@@ -1,0 +1,23 @@
+ # Scaling Up the Web Infrastructure
+
+Current setup:
+---------------
+- 1 Load Balancer (HAProxy) in Active-Active cluster
+- 3 Backend servers (Web Server, Application Server, Database)
+- Primary-Replica MySQL setup
+- SSL/TLS, Firewalls, Monitoring
+
+Scaling Up:
+-----------
+1. Add more backend servers to handle more traffic.
+2. Move databases to dedicated servers and add more replicas for read scaling.
+3. Add additional load balancers for redundancy.
+4. Add more application servers behind load balancer for horizontal scaling.
+5. Use monitoring metrics to trigger auto-scaling.
+6. Add a caching layer (Redis, Varnish) to reduce load on servers and database.
+
+Notes:
+------
+- Scaling up improves performance, availability, and handles higher traffic.
+- Keep SSL, firewalls, and monitoring configured on new servers.
+- Ensure database replication stays consistent across replicas.

@@ -1,0 +1,74 @@
+# Infrastructure Web Distribuée pour www.foobar.com
+
+L'utilisateur veut accéder à www.foobar.com
+------------------------------------------
+
+1. L'utilisateur ouvre un navigateur et tape www.foobar.com
+2. Résolution DNS :
+   - foobar.com possède un enregistrement DNS :
+       Type : A
+       Nom : www
+       Valeur : 8.8.8.8 (IP de notre load balancer)
+   - L'ordinateur de l'utilisateur résout www.foobar.com en 8.8.8.8
+3. Le navigateur envoie une requête HTTP vers 8.8.8.8 sur le port 80 (ou HTTPS sur le port 443)
+4. Le **load balancer (HAProxy)** reçoit la requête et la distribue à un des deux serveurs backend :
+   
+   Load Balancer (HAProxy)
+   -----------------------
+   - Utilise un **algorithme de distribution round-robin** : les requêtes sont envoyées alternativement à Server1 et Server2
+   - Peut fonctionner en **mode Active-Active** (les deux serveurs traitent des requêtes en même temps) ou **Active-Passive** (un serveur actif, l’autre en attente)
+   
+5. Le **serveur backend** (Server1 ou Server2) traite la requête :
+   - Nginx (serveur web) sert les fichiers statiques ou transmet les requêtes dynamiques au serveur d’application
+   - Le serveur d’application exécute le code
+   - Le serveur d’application interroge la **base de données primaire** pour les opérations en écriture ou lecture, ou la **réplique** pour des lectures uniquement
+6. **Cluster de base de données (Primary-Replica / Master-Slave)** :
+   - **Nœud primaire (Primary)** : gère les opérations en écriture et lecture
+   - **Réplique (Replica)** : copie en continu les données du primaire et peut gérer des lectures seulement pour soulager le primaire
+7. La réponse remonte : serveur d’application → Nginx → HAProxy → navigateur de l’utilisateur
+
+Schéma ASCII Whiteboard
+------------------------
+
+Utilisateur
+    |
+    v
+DNS (www.foobar.com -> 8.8.8.8)
+    |
+    v
++----------------------+
+| HAProxy Load Balancer |
++----------------------+
+      |           |
+      v           v
++---------+   +---------+
+| Server1 |   | Server2 |
+| Nginx   |   | Nginx   |
+| App     |   | App     |
+| Fichiers|   | Fichiers|
+| MySQL   |   | MySQL   |
++---------+   +---------+
+      |
+      v
+   Cluster de Base de Données
++-------------------+
+| Primary (Master)  |
+| Replica (Slave)   |
++-------------------+
+
+Rôles des composants
+-------------------
+- **Load Balancer (HAProxy)** : distribue le trafic sur plusieurs serveurs, améliore la disponibilité, supporte les modes Active-Active ou Active-Passive
+- **Serveur web (Nginx)** : gère les requêtes HTTP, sert les contenus statiques, transmet les requêtes dynamiques
+- **Serveur d’application** : exécute le code, traite la logique, interagit avec la base de données
+- **Base de données Primary-Replica** : le primaire gère les écritures/lectures, la réplique gère les lectures et réplique les données du primaire
+- **Algorithme de distribution** : round-robin alterne les requêtes entre les serveurs pour équilibrer la charge
+- **Active-Active vs Active-Passive** :
+  - Active-Active : les deux serveurs traitent le trafic simultanément
+  - Active-Passive : un serveur actif, l’autre est en standby
+
+Problèmes / Limites
+--------------------
+1. **Points de défaillance uniques (SPOF)** : le load balancer est un SPOF si aucun autre load balancer n’est ajouté ; le primaire de la base de données est un SPOF pour les écritures
+2. **Problèmes de sécurité** : absence de firewall et de HTTPS
+3. **Absence de monitoring** : aucun outil pour surveiller la santé des serveurs, la charge ou la réplication de la base

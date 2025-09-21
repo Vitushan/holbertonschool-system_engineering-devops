@@ -1,0 +1,87 @@
+# Secure and Monitored 3-Server Web Infrastructure for www.foobar.com
+
+User wants to access www.foobar.com securely
+--------------------------------------------
+
+1. The user opens a browser and types https://www.foobar.com
+2. DNS resolution occurs:
+   - foobar.com has a DNS record:
+       Type: A
+       Name: www
+       Value: 8.8.8.8 (IP of our load balancer)
+   - The user's computer resolves www.foobar.com to 8.8.8.8
+3. The browser initiates a **HTTPS connection** to 8.8.8.8 on port 443
+4. **Firewalls** are placed on:
+   - Incoming traffic at the edge of the network
+   - Each backend server
+   - Between servers and database cluster
+   - Purpose: restrict unauthorized access, allow only needed ports (80, 443, 3306)
+5. **Load Balancer (HAProxy)**
+   - Receives HTTPS traffic and forwards it to backend servers
+   - Can terminate SSL here (decrypt traffic) but this has some security trade-offs
+   - Uses **round-robin distribution** to balance requests across Server1, Server2, Server3
+6. Backend Servers (Server1, Server2, Server3)
+   - Each has:
+     - Nginx (Web server)
+     - Application server
+     - Application files (code base)
+     - MySQL database (only Primary accepts writes; optionally Replica handles reads)
+   - Each server runs a **monitoring client** (Sumologic agent or similar)
+     - Collects metrics: CPU, memory, disk, network, web server logs
+     - Sends data to central monitoring platform for analysis
+     - To monitor **web server QPS (queries per second)**: configure Nginx log parsing or expose metrics via an endpoint like `/metrics` for Prometheus
+
+7. Database cluster
+   - Primary-Replica setup:
+     - Primary: handles writes and reads
+     - Replica: replicates data from Primary, handles read-only queries
+
+8. Response flow: Application server → Nginx → Load Balancer → User’s browser (over HTTPS)
+
+ASCII Whiteboard Diagram
+------------------------
+
+User
+  |
+  v
+DNS (www.foobar.com -> 8.8.8.8)
+  |
+  v
++----------------------+
+|  HAProxy Load Balancer + Firewall
++----------------------+
+      |       |       |
+      v       v       v
++---------+ +---------+ +---------+
+| Server1 | | Server2 | | Server3 |
+| Nginx   | | Nginx   | | Nginx   |
+| App     | | App     | | App     |
+| Files   | | Files   | | Files   |
+| MySQL   | | MySQL   | | MySQL   |
+| Mon.    | | Mon.    | | Mon.    |
++---------+ +---------+ +---------+
+      \       |       /
+       \      |      /
+        v     v     v
+   Database Cluster (Primary & Replica)
+
+Components Roles & Security Features
+------------------------------------
+- **Firewalls:** protect servers, allow only required ports (80/443/3306)
+- **SSL Certificate / HTTPS:** encrypts traffic to prevent eavesdropping and data tampering
+- **Monitoring clients:** collect server and application metrics (CPU, memory, QPS, logs) and send to central monitoring service
+- **Load Balancer:** distributes traffic evenly, improves availability
+- **Nginx / Application server / MySQL:** serve content, run application logic, handle data
+
+Limitations / Issues
+--------------------
+1. **SSL termination at load balancer:** Decrypting at LB exposes traffic inside the network; internal traffic should still be encrypted
+2. **Single MySQL server for writes:** Primary is a single point of failure; if it goes down, writes fail
+3. **Servers with all same components:** Every server has web, app, and database — can create unnecessary complexity, scaling issues, and database replication conflicts
+
+Monitoring Web Server QPS
+-------------------------
+- Enable Nginx stub_status or Prometheus exporter
+- Collect metrics with monitoring agent
+- Send metrics to central monitoring system
+- Set alerts if QPS drops or exceeds thresholds
